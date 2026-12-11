@@ -3,6 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.stop_scenario import (
+    canonical_change_rows,
+    canonical_flow_rows,
+    canonical_irrigate_rows,
+)
+
 SEED_ROWS: dict[str, list[dict[str, Any]]] = {
     "field": [{'id': 1,
   'status': '草稿',
@@ -725,3 +731,9 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '生效版本': '测土配方样例3',
   '备注说明': '测土配方样例3'}]
 }
+
+# 停灌代办跨班交接的标准业务剧本：补充 8 号渠/9 号渠变更单、灌溉核验单及
+# 权限、生效联、现场操作和待办集合。新库首次启动即可演示完整交接链路。
+SEED_ROWS["change"].extend(canonical_change_rows())
+SEED_ROWS["irrigate"].extend(canonical_irrigate_rows())
+SEED_ROWS["stop_proxy_flow"] = canonical_flow_rows()

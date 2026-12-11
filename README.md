@@ -71,6 +71,38 @@ npm run dev
 | 产量记录 | `cropyield` | 产量记录 | 田块编号、实收产量、亩产公斤 |
 | 测土配方 | `soil` | 测土配方 | 采样日期、氮含量、磷含量 |
 
+## 停灌代办交接
+
+`变更签收` 与 `灌溉安排` 之间新增跨班停灌代办链路，标准剧本预置为 8 号渠（`EVT-STOP-C08-20261211` / `V08`）与一张 9 号渠待签单。前端入口为侧边栏“停灌代办”或变更签收/灌溉安排页右上角“停灌代办控制台”，路由 `/stop-proxy`。
+
+领域不变量由 `backend/app/services/stop_proxy.py` 统一保证：
+
+- 主管授权后签发“停灌代办生效联”，权限记录只包含指定渠号和本次停灌事件；
+- 各岗可按人员查询本人 `permissions`、待办和只读 `receipts`；
+- 原联与代办联都可提交现场关闸，但同一 `事件 + 阀门` 只保留第一笔权威关闸；
+- 第二边的同阀提交生成 `duplicate_waiting` 待办，关联同一关闸事件，不写第二笔有效停灌；
+- 只有权威关闸的实际经办人或其凭证可完成签收；签收后生成 `readonly=true` 的旧回执，重复签收幂等返回同一回执；
+- 8 号渠凭据访问 9 号渠时返回 `SCOPE_DENIED`，9 号渠原待签任务保持不变；
+- `/api/stop-proxy/recover` 可按变更单/事件恢复交接窗口中的未完成办理。
+
+主要接口（同时挂在 `/api/business/stop-proxy/...` 别名下）：
+
+```text
+POST /api/stop-proxy/bootstrap          载入或重置标准剧本（scenario=handover|early_closed）
+GET  /api/stop-proxy/snapshot           权限、联、操作、关闸事件、回执和对账快照
+GET  /api/stop-proxy/my-context?person= 本人权限、只读回执和待办
+POST /api/stop-proxy/grants             主管授予临时代办权限并签发生效联
+POST /api/stop-proxy/prepare            提交关闸准备（尚未关闸）
+POST /api/stop-proxy/gate-submissions   凭联提交实际关闸、阀门和关闸用水量
+POST /api/stop-proxy/sign-offs          主经办人完成变更签收并生成只读回执
+GET  /api/stop-proxy/todos             两边待办
+GET  /api/stop-proxy/reconcile          核对谁可继续、谁应等待现场回复
+GET/POST /api/stop-proxy/recover        从原单恢复未完成办理
+GET  /api/stop-proxy/receipts           按人员/事件/渠号查询旧回执
+```
+
+通用资源动作也已接通：`POST /api/change/{id}/actions` 可提交 `授予临时代办`、`提交关闸准备`、`实际提交关闸`、`签收变更`，`POST /api/irrigate/{id}/actions` 可提交 `核验现场关闸`；业务上下文字段放在 `context` 或请求顶层均可。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
